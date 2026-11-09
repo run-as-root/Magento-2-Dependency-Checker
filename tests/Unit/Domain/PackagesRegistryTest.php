@@ -290,6 +290,78 @@ class PackagesRegistryTest extends TestCase
         $this->assertTrue($cloneMethod->isPrivate());
     }
 
+    public function testMostSpecificNamespacePrefixWins(): void
+    {
+        $registry = $this->createRegistry([
+            $this->lockPackage('vendor/broad', ['Magento\\' => 'src/']),
+            $this->lockPackage('mage-os/framework', ['Magento\\Framework\\' => '']),
+        ]);
+
+        $this->assertSame('mage-os/framework', $registry->getPackageNameByNamespace('Magento\\Framework'));
+        $this->assertSame('vendor/broad', $registry->getPackageNameByNamespace('Magento\\Other'));
+    }
+
+    public function testNamespacesMappedToGeneratedCodeAreIgnored(): void
+    {
+        $registry = $this->createRegistry([
+            $this->lockPackage('schrammel-codes/magento2-epc-qr-code', [
+                'SchrammelCodes\\EpcQrCode\\' => '',
+                'Magento\\' => 'generated/code/Magento/',
+            ]),
+        ]);
+
+        $this->assertNull($registry->getPackageNameByNamespace('Magento\\GiftCard'));
+        $this->assertSame(
+            'schrammel-codes/magento2-epc-qr-code',
+            $registry->getPackageNameByNamespace('SchrammelCodes\\EpcQrCode')
+        );
+    }
+
+    public function testPackageAliasesIncludeReplacedButNotProvidedPackages(): void
+    {
+        $registry = $this->createRegistry([
+            $this->lockPackage('mage-os/framework', ['Magento\\Framework\\' => ''], [
+                'replace' => ['magento/framework' => '103.0.9'],
+                'provide' => ['psr/log-implementation' => '1.0'],
+            ]),
+        ]);
+
+        $this->assertSame(
+            ['mage-os/framework', 'magento/framework'],
+            $registry->getPackageAliases('mage-os/framework')
+        );
+        $this->assertSame(['unknown/package'], $registry->getPackageAliases('unknown/package'));
+    }
+
+    public function testOnlyMagentoGeneratedCodePathsAreIgnored(): void
+    {
+        $registry = $this->createRegistry([
+            $this->lockPackage('vendor/no-trailing-slash', ['Magento\\Catalog\\' => 'generated/code']),
+            $this->lockPackage('vendor/dot-prefixed', ['Magento\\Sales\\' => './generated/code/Magento/Sales/']),
+            $this->lockPackage('vendor/own-generated-folder', ['Vendor\\Generated\\' => 'generated/']),
+            $this->lockPackage('vendor/own-generated-no-slash', ['Vendor\\Other\\' => 'generated']),
+        ]);
+
+        $this->assertNull($registry->getPackageNameByNamespace('Magento\\Catalog'));
+        $this->assertNull($registry->getPackageNameByNamespace('Magento\\Sales'));
+        $this->assertSame('vendor/own-generated-folder', $registry->getPackageNameByNamespace('Vendor\\Generated'));
+        $this->assertSame('vendor/own-generated-no-slash', $registry->getPackageNameByNamespace('Vendor\\Other'));
+    }
+
+    private function createRegistry(array $packages): PackagesRegistry
+    {
+        $reflection = new ReflectionClass(PackagesRegistry::class);
+        $registry = $reflection->newInstanceWithoutConstructor();
+        $reflection->getMethod('registerPackages')->invoke($registry, $packages);
+
+        return $registry;
+    }
+
+    private function lockPackage(string $name, array $psr4, array $extra = []): array
+    {
+        return ['name' => $name, 'type' => 'library', 'autoload' => ['psr-4' => $psr4]] + $extra;
+    }
+
     /**
      * Helper method to reset the singleton instance
      */
