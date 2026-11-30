@@ -1,4 +1,5 @@
 .idea
 vendor
 coverage
-.phpunit.cachecomposer.lock
+.phpunit.cache
+composer.lock
