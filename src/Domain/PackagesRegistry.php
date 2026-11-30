@@ -8,6 +8,11 @@ class PackagesRegistry
 
     private array $packagesTypes = [];
 
+    /**
+     * @var array<string, string>
+     */
+    private array $moduleDirectories = [];
+
     private static ?PackagesRegistry $instance = null;
 
     private function __construct()
@@ -65,6 +70,16 @@ class PackagesRegistry
     }
 
     /**
+     * Directories of the installed Magento modules, by namespace.
+     *
+     * @return array<string, string> namespace => absolute directory of that namespace, with trailing slash
+     */
+    public function getMagentoModuleDirectories(): array
+    {
+        return $this->moduleDirectories;
+    }
+
+    /**
      * Parse composer.lock file to discover information about packages on the project.
      */
     private function parseComposerLock(): void
@@ -84,9 +99,14 @@ class PackagesRegistry
 
             $this->packagesTypes[$package['name']] = $package['type'] ?? 'unknown';
 
-            $namespaces = array_keys($package['autoload']['psr-4']);
-            foreach ($namespaces as $namespace) {
+            foreach ($package['autoload']['psr-4'] as $namespace => $paths) {
                 $this->packages[trim($namespace, '\\')] = $package['name'];
+
+                if (($package['type'] ?? '') === 'magento2-module') {
+                    $path = trim((string)(\is_array($paths) ? reset($paths) : $paths), '/');
+                    $this->moduleDirectories[trim($namespace, '\\')] = ROOT_DIR . 'vendor/' . $package['name'] . '/'
+                        . ($path === '' ? '' : $path . '/');
+                }
             }
         }
     }

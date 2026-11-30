@@ -43,6 +43,11 @@ composer require --dev run_as_root/integrity-checker dev-development
 
 #### Dependencies Checker ####
 
+Besides classes used in PHP and template files, the checker follows database tables: tables a module extends or
+references with a foreign key in `etc/db_schema.xml`, and tables named in `getTable('…')` / `getTableName('…')` calls
+(data patches, setup scripts, resource models). The module that creates such a table must be declared in
+`composer.json` and `etc/module.xml`.
+
 **Basic Usage:**
 ```bash
 bin/dependencies {magento root} {folder} {folder2} {folder3}

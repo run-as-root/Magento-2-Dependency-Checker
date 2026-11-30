@@ -4,6 +4,7 @@ namespace RunAsRoot\IntegrityChecker\Analysis\Service;
 
 use RunAsRoot\IntegrityChecker\Analysis\Data\Dependencies\Result;
 use RunAsRoot\IntegrityChecker\Analysis\Service\Dependencies\Scanner\DependenciesScannerInterface;
+use RunAsRoot\IntegrityChecker\Analysis\Service\Dependencies\Scanner\DbTables;
 use RunAsRoot\IntegrityChecker\Analysis\Service\Dependencies\Scanner\PhpFiles;
 use RunAsRoot\IntegrityChecker\Exception\FileNotFoundException;
 use RunAsRoot\IntegrityChecker\Domain\PackagesRegistry;
@@ -24,7 +25,8 @@ class Dependencies implements AnalyzerInterface
     {
         $this->packagesRegistry = PackagesRegistry::getInstance();
         $this->dependenciesScanner = [
-            new PhpFiles()
+            new PhpFiles(),
+            new DbTables(),
         ];
     }
 
@@ -42,7 +44,7 @@ class Dependencies implements AnalyzerInterface
             foreach ($this->dependenciesScanner as $scanner) {
                 $dependencies[] = $scanner->lookupDependencies($package);
             }
-            $dependencies = array_merge([], ...$dependencies);
+            $dependencies = array_values(array_unique(array_merge([], ...$dependencies)));
             yield $this->compareDependencies($package, $dependencies);
         }
     }

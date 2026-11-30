@@ -5,6 +5,18 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.4.0] - 2026-11-30
+
+### Added
+- **Database table dependencies** (#5): the dependencies checker now reports the modules whose tables a package uses, in `composer.json` and `etc/module.xml` like class dependencies:
+  - tables it extends in `etc/db_schema.xml` (a `<table>` it declares without defining the primary key)
+  - tables its foreign keys point to (`referenceTable`)
+  - tables named in `getTable('…')` / `getTableName('…')` calls, for example in data patches, setup scripts and resource models
+  - Table owners are read from the `etc/db_schema.xml` of the installed `magento2-module` packages under `vendor/`; a table no installed module creates is ignored
+
+### Changed
+- CI tests PHP 8.2 to 8.5
+
 ## [1.3.0] - 2025-06-27
 
 ### Added
