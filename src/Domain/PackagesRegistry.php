@@ -13,6 +13,8 @@ class PackagesRegistry
      */
     private array $moduleDirectories = [];
 
+    private array $packagesAliases = [];
+
     private static ?PackagesRegistry $instance = null;
 
     private function __construct()
@@ -49,7 +51,9 @@ class PackagesRegistry
     {
         $parts = explode('\\', $namespace);
 
-        for ($i = 1; $i <= count($parts); $i++) {
+        // Like PSR-4 autoloading, the most specific prefix wins: a package mapping a broad prefix
+        // such as "Magento\\" must not shadow the packages owning "Magento\\Framework\\" etc.
+        for ($i = count($parts); $i >= 1; $i--) {
             $namespace = implode('\\', array_slice($parts, 0, $i));
             if (isset($this->packages[$namespace])) {
                 return $this->packages[$namespace];
@@ -62,6 +66,17 @@ class PackagesRegistry
     public function getPackageType(string $packageName): string
     {
         return $this->packagesTypes[$packageName] ?? 'unknown';
+    }
+
+    /**
+     * Provide every package name the package satisfies in a "require" section: its own name plus
+     * the names it replaces (e.g. mage-os/framework replaces magento/framework).
+     *
+     * @return string[]
+     */
+    public function getPackageAliases(string $packageName): array
+    {
+        return $this->packagesAliases[$packageName] ?? [$packageName];
     }
 
     public function getAllProjectNamespaces(): array
@@ -92,14 +107,31 @@ class PackagesRegistry
         $json = file_get_contents($lockFile);
         $json = json_decode($json, true);
 
-        foreach ($json['packages'] as $package) {
+        $this->registerPackages($json['packages'] ?? []);
+    }
+
+    private function registerPackages(array $packages): void
+    {
+        foreach ($packages as $package) {
             if (!isset($package['autoload']['psr-4'])) {
                 continue;
             }
 
             $this->packagesTypes[$package['name']] = $package['type'] ?? 'unknown';
+            // Only "replace" counts: a package providing a virtual package such as psr/log-implementation
+            // does not declare the concrete package a module may use directly.
+            $this->packagesAliases[$package['name']] = array_merge(
+                [$package['name']],
+                array_keys($package['replace'] ?? [])
+            );
 
             foreach ($package['autoload']['psr-4'] as $namespace => $paths) {
+                // Magento's generated/code/ folder is runtime output, not package code; a package that maps
+                // a namespace there (e.g. "Magento\\" => "generated/code/Magento/") does not own it.
+                if ($this->isGeneratedCodePath($paths)) {
+                    continue;
+                }
+
                 $this->packages[trim($namespace, '\\')] = $package['name'];
 
                 if (($package['type'] ?? '') === 'magento2-module') {
@@ -109,5 +141,21 @@ class PackagesRegistry
                 }
             }
         }
+    }
+
+    /**
+     * Composer resolves autoload paths relative to the package, so only Magento's generated/code/ counts:
+     * a package may keep real code in a folder of its own that is merely named "generated".
+     */
+    private function isGeneratedCodePath(string|array $paths): bool
+    {
+        foreach ((array)$paths as $path) {
+            $normalized = rtrim((string)preg_replace('#^(\./)+#', '', $path), '/') . '/';
+            if (!str_starts_with($normalized, 'generated/code/')) {
+                return false;
+            }
+        }
+
+        return true;
     }
 }
