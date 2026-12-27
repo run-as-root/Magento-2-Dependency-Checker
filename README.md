@@ -41,6 +41,49 @@ composer require --dev run_as_root/integrity-checker dev-development
 
 ### Usage ###
 
+#### Check extensions before upgrading ####
+
+Run the checker against a shop and a separate target installation. Both paths must contain unpacked source files.
+The checker reads manifests and code without booting Magento or changing either installation.
+
+```bash
+bin/dependencies /shops/current --upgrade /shops/next
+bin/dependencies /shops/current --upgrade /shops/next --json --fail-on-loss > upgrade.json
+```
+
+For a Magento or Mage-OS core Git checkout, add `--core-only`. This keeps packages absent from the checkout
+at their current versions, including Inventory and reCAPTCHA. Use a complete target without this flag to
+detect removed packages.
+
+```bash
+bin/dependencies /shops/current --upgrade /checkouts/mageos-magento2 --core-only --fail-on-loss
+```
+
+For each third-party module, the checker follows its Composer `require` graph through both releases.
+A reference loses coverage when it previously reached its owner directly or transitively and now has
+no requirement path or no resolvable owner. Another package in a full shop may still install the owner.
+Check whether the feature is optional before adding a dependency.
+
+For example, a plugin may use `Magento\MediaStorage\App\Media` and require only Backend. If Backend
+stops pulling in Catalog and the class moves into Catalog, the namespace alone gives the wrong answer.
+The checker looks for the class file under each matching PSR-4 mapping and reports the old path and new owner.
+
+* The default output lists losses with one file and line per symbol per extension.
+* `--json` also reports existing gaps, transitive dependencies and optional Composer suggestions.
+  Each finding includes `previousPath`, `from`, `to`, `old`, `new` and `lost`. Directly covered target references
+  are omitted. Each affected package gets a `suggestedPatch` for newly missing owners when known.
+  Merge the suggested entries into the extension's existing `require` section after replacing the
+  `*` placeholders with tested constraints. The checker never applies patches.
+* Exit status is 0 for a completed scan, 1 for losses with `--fail-on-loss`, and 2 for invalid inputs or scan errors.
+  CI can start in reporting mode and enable the flag after reviewing the results.
+
+The scan covers modules with a composer.json in `vendor/*/*` or `app/code/*/*`. It reads PHP, PHTML, XML
+(including DI, layout and module sequence), JavaScript and GraphQL for literal Magento class and module
+references. It also checks field types with a unique core schema owner. Test folders are skipped.
+The analysis follows package names and Composer replacements without solving version constraints.
+Dynamic references, conditional integrations, ambiguous schema types, classmap-only classes and modules
+without manifests need manual review. Use the regular dependencies check for database tables.
+
 #### Dependencies Checker ####
 
 Besides classes used in PHP and template files, the checker follows database tables: tables a module extends or

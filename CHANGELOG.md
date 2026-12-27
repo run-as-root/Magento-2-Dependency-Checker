@@ -5,6 +5,11 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+- `bin/dependencies SHOP --upgrade TARGET` reports extension references that lose Composer dependency coverage during an upgrade. Use `--core-only` for a core checkout, `--json` for a detailed report and `--fail-on-loss` in CI.
+
 ## [1.4.1] - 2026-12-01
 
 ### Fixed
