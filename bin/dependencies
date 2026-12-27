@@ -5,9 +5,14 @@ use RunAsRoot\IntegrityChecker\Analysis\Enum\DefaultAnalysisFolders;
 use RunAsRoot\IntegrityChecker\Analysis\Service\Dependencies;
 use RunAsRoot\IntegrityChecker\Analysis\Data\ResultInterface;
 use RunAsRoot\IntegrityChecker\Application\Dependencies\Console;
+use RunAsRoot\IntegrityChecker\Application\Dependencies\UpgradeCommand;
 use RunAsRoot\IntegrityChecker\Domain\Scanner\PackagesProvider;
 
 require_once __DIR__ . '/../bootstrap.php';
+
+if (in_array('--upgrade', $argv, true)) {
+    exit((new UpgradeCommand())->run($argv));
+}
 
 $console = new Console();
 
